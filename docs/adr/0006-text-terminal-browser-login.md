@@ -34,6 +34,12 @@ to classify or bypass them. CAPTCHA, passkeys, security keys, client
 certificates, native dialogs, and controls that cannot be represented through
 the page DOM may require visible browser login.
 
+The dedicated headless browser reports WebAuthn assertion requests as
+unavailable before Chromium starts a prompt that the relay cannot show.
+This allows the identity provider to decide whether to offer another method on
+the same page. Visible browser sign-in retains Chromium's native passkey
+handling.
+
 ## Consequences
 
 SSH users can complete common text-based Microsoft sign-in flows without X11,

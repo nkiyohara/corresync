@@ -16,6 +16,7 @@ import (
 
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/network"
+	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/cdproto/target"
 	"github.com/chromedp/chromedp"
 	"github.com/chromedp/chromedp/remote"
@@ -119,12 +120,40 @@ func Launch(parent context.Context, options Options) (*Browser, error) {
 	if loginURL == "" {
 		loginURL = strings.TrimSuffix(options.Origin, "/") + "/mail/"
 	}
-	if err := chromedp.Do(browserContext, chromedp.Navigate(loginURL)); err != nil {
+	if err := openLoginPage(browserContext, loginURL, options.Headless); err != nil {
 		_ = instance.Close()
 		return nil, launchFailure(parent, "open the sign-in page", err)
 	}
 	closeRestoredPages(browserContext)
 	return instance, nil
+}
+
+func openLoginPage(ctx context.Context, loginURL string, headless bool) error {
+	if !headless {
+		return chromedp.Do(ctx, chromedp.Navigate(loginURL))
+	}
+	// The headless login views cannot show or dismiss Chromium's native
+	// authenticator prompt. Reject the unavailable operation before the
+	// provider can get stuck waiting for that prompt.
+	return chromedp.Do(ctx, chromedp.Func(func(ctx context.Context, target *chromedp.Target) error {
+		_, err := cdp.Call(ctx, target, page.AddScriptToEvaluateOnNewDocument, page.AddScriptToEvaluateOnNewDocumentParams{
+			Source: `(() => {
+				if (typeof CredentialsContainer === "undefined") return;
+				const originalGet = CredentialsContainer.prototype.get;
+				Object.defineProperty(CredentialsContainer.prototype, "get", {
+					value: function get(options) {
+						if (options?.publicKey != null) {
+							return Promise.reject(new DOMException(
+								"Passkey sign-in is unavailable in this login view.", "NotAllowedError"
+							));
+						}
+						return Reflect.apply(originalGet, this, arguments);
+					}
+				});
+			})();`,
+		})
+		return err
+	}), chromedp.Navigate(loginURL))
 }
 
 // launchFailure keeps a failed browser start readable. When Chromium cannot
