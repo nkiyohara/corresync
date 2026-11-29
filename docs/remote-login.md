@@ -119,10 +119,15 @@ command stops with a message; its browser is closed, not reused.
 
 ## What it cannot do
 
+The headless browser cannot display the passkey prompt. It reports passkey
+sign-in as unavailable so the provider can offer another method if your
+organization allows it. If the provider offers **Sign in another way**, choose
+an available method there.
+
 Touch ID and other passkeys stored on your own computer, USB security keys, and
 client certificates are not forwarded. If your organization requires one of
-them, sign in on a machine where the provider's own sign-in can use it. Nothing
-here bypasses MFA, Conditional Access, or a permission check.
+them, sign in on a machine where the provider's own sign-in can use it. The
+provider still enforces MFA, Conditional Access, and permission checks.
 
 Do not expose the login view through a public tunnel, bind it to another
 network interface, or share the link. The page keeps neither the pictures nor

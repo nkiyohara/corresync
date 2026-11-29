@@ -3,6 +3,14 @@
 All notable user-facing changes are recorded here. The project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.10.2 - 2026-11-29
+
+- Fix a hang during headless Outlook Web sign-in when the provider requests a
+  passkey. The browser returns an error promptly, allowing the provider to
+  offer another method if your organization allows it.
+
+See the [release notes](docs/releases/v0.10.2.md).
+
 ## 0.10.1 - 2026-11-27
 
 - Start first sign-in from an agent on a supported desktop. Review new or

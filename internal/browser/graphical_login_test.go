@@ -6,10 +6,51 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/chromedp/chromedp"
 	"github.com/nkiyohara/corresync/internal/application"
 )
+
+func TestHeadlessLoginReturnsUnavailablePasskeyToProvider(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(`<!doctype html>
+<p id="status">Waiting for a passkey</p>
+<button id="fallback" hidden>Sign in another way</button>
+<script>
+const status = document.querySelector("#status");
+const fallback = document.querySelector("#fallback");
+fallback.onclick = () => { status.textContent = "Alternative selected"; };
+navigator.credentials.get({
+	publicKey: { challenge: new Uint8Array(32), timeout: 60_000, userVerification: "required" }
+}).catch(error => {
+	status.textContent = error.name;
+	fallback.hidden = error.name !== "NotAllowedError";
+});
+</script>`))
+	}))
+	t.Cleanup(server.Close)
+
+	// Chromium treats localhost as a secure context and permits it as a
+	// WebAuthn RP ID. An IP address would fail Chromium's RP ID validation.
+	loginURL := strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+	ctx, cancel := context.WithTimeout(browserFixtureContext(t, true), 5*time.Second)
+	defer cancel()
+	if err := openLoginPage(ctx, loginURL, true); err != nil {
+		t.Fatal(err)
+	}
+	var status string
+	if err := chromedp.Do(ctx,
+		chromedp.Click(chromedp.CSS("#fallback")),
+		evaluateInto(`document.querySelector("#status").textContent`, &status),
+	); err != nil {
+		t.Fatalf("provider did not offer a usable alternate sign-in method: %v", err)
+	}
+	if status != "Alternative selected" {
+		t.Fatalf("provider did not handle the alternate method: %q", status)
+	}
+}
 
 func TestGraphicalLoginSyntheticBrowser(t *testing.T) {
 	executable, err := ResolveExecutable("")
